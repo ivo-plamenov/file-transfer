@@ -49,6 +49,6 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
         let trimmed = line.trim_end();
         println!("[server][{}] received: {}", chrono::offset::Local::now(), trimmed);
 
-        stream.write_all(trimmed.as_bytes())?;
+        stream.write_all(line.as_bytes())?;
     }
 }
