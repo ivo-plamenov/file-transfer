@@ -24,6 +24,10 @@ fn run_client() -> std::io::Result<()> {
         println!("[client] sending message: {}", message);
         stream.write_all(format!("{message}\n").as_bytes())?;
 
+
+
+
+
         let mut reply = String::new();
         reader.read_line(&mut reply)?;
 

@@ -1,0 +1,19 @@
+mod tcp_server;
+
+use std::thread;
+use std::time::Duration;
+use tcp_server::*;
+
+fn main() -> std::io::Result<()> {
+    // Use a background thread to start the server
+    let server = thread::spawn(|| {
+        if let Err(e) = run_tcp_server() {
+            eprintln!("server error: {}", e);
+        }
+    });
+
+    thread::sleep(Duration::from_secs(1));
+    server.join().expect("Server thread panicked.");
+
+    Ok(())
+}
