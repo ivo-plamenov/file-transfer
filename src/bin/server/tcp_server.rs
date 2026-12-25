@@ -1,9 +1,14 @@
 use std::io::{BufReader, BufRead, Write};
 use std::net::{TcpListener, TcpStream};
 
+use crate::cli::parse_args;
+
 pub fn run_tcp_server() -> std::io::Result<()> {
-    let listener = TcpListener::bind("127.0.0.1:5555")?;
-    println!("listening on 127.0.0.1:5555");
+    let cfg = parse_args();
+    let bind = format!("{}:{}", cfg.host, cfg.port);
+
+    let listener = TcpListener::bind(&bind)?;
+    println!("listening on {}", &bind);
 
     for stream in listener.incoming() {
         match stream {

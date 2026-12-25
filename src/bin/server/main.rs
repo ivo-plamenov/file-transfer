@@ -1,4 +1,5 @@
 mod tcp_server;
+mod cli;
 
 use std::thread;
 use std::time::Duration;
