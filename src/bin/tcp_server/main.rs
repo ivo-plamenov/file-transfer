@@ -6,10 +6,10 @@ use std::time::Duration;
 use tcp_server::run_tcp_server;
 
 fn main() -> std::io::Result<()> {
-    // Use a background thread to start the server
+    // Use a background thread to start the tcp_server
     let server = thread::spawn(|| {
         if let Err(e) = run_tcp_server() {
-            eprintln!("server error: {}", e);
+            eprintln!("tcp_server error: {}", e);
         }
     });
 

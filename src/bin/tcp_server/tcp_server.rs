@@ -5,7 +5,7 @@ use crate::cli::parse_args;
 
 pub fn run_tcp_server() -> std::io::Result<()> {
     let cfg = parse_args();
-    let bind = format!("{}:{}", cfg.host, cfg.port);
+    let bind = format!("{}:{}", cfg.common.host, cfg.common.port);
 
     let listener = TcpListener::bind(&bind)?;
     println!("listening on {}", &bind);
@@ -13,10 +13,10 @@ pub fn run_tcp_server() -> std::io::Result<()> {
     for stream in listener.incoming() {
         match stream {
             Ok(stream) => {
-                println!("[server] new client connection");
+                println!("[tcp_server] new tcp_client connection");
                 handle_tcp_client(stream)?;
             }
-            Err(e) => eprintln!("[server] error: {e}"),
+            Err(e) => eprintln!("[tcp_server] error: {e}"),
         }
     }
 
@@ -31,12 +31,12 @@ pub fn handle_tcp_client(mut stream: TcpStream) -> std::io::Result<()> {
         let bytes = reader.read_line(&mut line)?;
 
         if bytes == 0 {
-            println!("[server] client disconnected");
+            println!("[tcp_server] tcp_client disconnected");
             return Ok(());
         }
 
         let trimmed = line.trim_end();
-        println!("[server][{}] received: {}", chrono::offset::Local::now(), trimmed);
+        println!("[tcp_server][{}] received: {}", chrono::offset::Local::now(), trimmed);
 
         stream.write_all(line.as_bytes())?;
     }

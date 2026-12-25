@@ -5,7 +5,7 @@ use std::time::Duration;
 fn main() -> std::io::Result<()> {
     let udp_client = thread::spawn(move || {
         if let Err(e) = run_udp_client() {
-            eprintln!("client error: {}", e);
+            eprintln!("tcp_client error: {}", e);
         }
     });
 
@@ -18,7 +18,7 @@ fn main() -> std::io::Result<()> {
 fn run_udp_client() -> std::io::Result<()> {
     let udp_socket = UdpSocket::bind("127.0.0.1:0")?;
     let server_address = "127.0.0.1:5556";
-    println!("[udp client] sending datagrams to {server_address}");
+    println!("[udp tcp_client] sending datagrams to {server_address}");
 
     for datagram in ["ping", "one datagram", "one message", "done"] {
         udp_socket.send_to(datagram.as_bytes(), server_address)?;
@@ -28,12 +28,12 @@ fn run_udp_client() -> std::io::Result<()> {
 
         // Dumb check of the received message
         if source.to_string() != server_address {
-            eprintln!("[udp client] ignored packet from {source}");
+            eprintln!("[udp tcp_client] ignored packet from {source}");
             continue;
         }
 
         let message = String::from_utf8_lossy(&buffer[..bytes]);
-        println!("[udp client] got back: {message}");
+        println!("[udp tcp_client] got back: {message}");
     }
 
     Ok(())
