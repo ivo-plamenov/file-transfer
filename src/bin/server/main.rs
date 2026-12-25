@@ -2,7 +2,7 @@ mod tcp_server;
 
 use std::thread;
 use std::time::Duration;
-use tcp_server::*;
+use tcp_server::run_tcp_server;
 
 fn main() -> std::io::Result<()> {
     // Use a background thread to start the server
