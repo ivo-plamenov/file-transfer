@@ -1,3 +1,6 @@
 pub mod cli;
-mod crc32;
-mod hashing;
+pub mod crc32;
+pub mod hashing;
+pub mod tcp;
+pub mod util;
+pub mod results;

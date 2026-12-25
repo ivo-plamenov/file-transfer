@@ -17,11 +17,6 @@ pub struct Config {
     pub buffer: usize,
 }
 
-pub fn usage_exit() -> ! {
-    eprintln!("{USAGE}");
-    std::process::exit(2);
-}
-
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Config, String> {
     let mut cfg = Config {
         common: ServerArgs::default(),

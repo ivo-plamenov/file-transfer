@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::PathBuf;
 
 pub fn next_value(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, String> {
@@ -41,5 +42,61 @@ impl ServerArgs {
 
     pub fn bind_address(&self) -> String {
         format!("{}:{}", self.host, self.port)
+    }
+}
+
+pub struct ClientArgs {
+    pub server: String,
+    pub files: Vec<PathBuf>,
+    pub buffer: Option<usize>,
+    pub csv: Option<PathBuf>,
+    pub label: String,
+    pub repeat: u32,
+}
+
+impl Default for ClientArgs {
+    fn default() -> Self {
+        ClientArgs {
+            server: "127.0.0.1:5555".to_string(),
+            files: Vec::new(),
+            buffer: None,
+            csv: None,
+            label: String::new(),
+            repeat: 1,
+        }
+    }
+}
+
+impl ClientArgs {
+    pub fn accept(&mut self, arg: &str, args: &mut impl Iterator<Item = String>) -> Result<(), String> {
+        match arg {
+            "-s" | "--server" => self.server = next_value(args, arg)?,
+            "-b" | "--buffer-size" => self.buffer = Some(parse_value(args, arg)?),
+            "--csv" => self.csv = Some(PathBuf::from(next_value(args, arg)?)),
+            "--label" => self.label = next_value(args, arg)?,
+            "-n" | "--repeat" => {
+                self.repeat = parse_value(args, arg)?;
+                if self.repeat == 0 {
+                    return Err("--repeat must be at least 1".to_string());
+                }
+            }
+            "-l" | "--list" => {
+                let list = next_value(args, arg)?;
+                let text = fs::read_to_string(&list)
+                    .map_err(|e| format!("cannot read list file {list}: {e}"))?;
+
+                self.files.extend(
+                    text.lines()
+                        .map(str::trim)
+                        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                        .map(PathBuf::from),
+                );
+            }
+
+            flag if flag.starts_with('-') => return Err(format!("unknown option {flag}")),
+            path => self.files.push(PathBuf::from(path)),
+        }
+        
+        Ok(())
     }
 }

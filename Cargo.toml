@@ -4,9 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-chrono = "0.4.46"
 sha1 = "0.11.0"
 sha2 = "0.11.3"
-socket2 = "0.6.7"
 crc = "3.4.0"
 md-5 = "0.11.0"

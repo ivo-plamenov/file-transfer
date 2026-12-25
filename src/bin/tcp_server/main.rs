@@ -1,20 +1,48 @@
-mod tcp_server;
 mod cli;
+mod receive;
 
-use std::thread;
-use std::time::Duration;
-use tcp_server::run_tcp_server;
+use std::{fs, net::TcpListener, process, thread};
 
-fn main() -> std::io::Result<()> {
-    // Use a background thread to start the tcp_server
-    let server = thread::spawn(|| {
-        if let Err(e) = run_tcp_server() {
-            eprintln!("tcp_server error: {}", e);
-        }
+use cli::parse_args;
+use receive::{handle_tcp, ActiveGuard};
+
+fn main() {
+    let cfg = parse_args();
+    let bind = cfg.common.bind_address();
+
+    fs::create_dir_all(&cfg.common.out).unwrap_or_else(|e| {
+        eprintln!("cannot create {}: {e}", cfg.common.out.display());
+        process::exit(1);
     });
 
-    thread::sleep(Duration::from_secs(1));
-    server.join().expect("Server thread panicked.");
+    let listener = TcpListener::bind(&bind).unwrap_or_else(|e| {
+        eprintln!("cannot bind TCP {bind}: {e}");
+        process::exit(1);
+    });
 
-    Ok(())
+    println!("listening on {bind} (TCP), saving to {}, buffer {} bytes", cfg.common.out.display(), cfg.buffer);
+
+    for stream in listener.incoming() {
+        match stream {
+            Ok(stream) => {
+                let out = cfg.common.out.clone();
+                let buffer = cfg.buffer;
+
+                thread::spawn(move || {
+                    let peer = stream
+                        .peer_addr()
+                        .map(|a| a.to_string())
+                        .unwrap_or_else(|_| "?".to_string());
+
+                    let (_guard, active) = ActiveGuard::enter();
+                    println!("[tcp] {peer} connected (active connections: {active})");
+
+                    if let Err(e) = handle_tcp(stream, &peer, &out, buffer) {
+                        eprintln!("[tcp] {peer}: error: {e}");
+                    }
+                });
+            }
+            Err(e) => eprintln!("[tcp] accept failed: {e}"),
+        }
+    }
 }
