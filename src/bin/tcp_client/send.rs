@@ -41,9 +41,7 @@ pub fn send_file(server: &str, path: &Path, name: &str, buffer: usize) -> io::Re
         let n = file.read(&mut buf[..want])?;
 
         if n == 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::UnexpectedEof,
-                format!("file shrank while sending ({sent} of {size} bytes)"),
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, format!("file error while sending ({sent} of {size} bytes)"),
             ));
         }
         stream.write_all(&buf[..n])?;

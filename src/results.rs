@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::hashing::{comparison_lines, FileHashes};
 
 const CSV_HEADER: &str = "label,rep,file,protocol,mode,chunk,delay_us,window,file_bytes,data_datagrams,\
-    retransmissions,loss_pct,send_mb_s,goodput_mb_s,out_of_order,max_distance,duplicates,corrupt,\
+    retransmissions,loss_pct,send_mb_s,throughput_mb_s,out_of_order,max_distance,duplicates,corrupt,\
     injected_corrupt,rcvbuf,send_secs,total_secs,verified";
 
 #[derive(Debug, Default)]
@@ -21,7 +21,7 @@ pub struct CsvRow<'a> {
     pub retransmissions: u64,
     pub loss_pct: Option<f64>,
     pub send_mb_s: f64,
-    pub goodput_mb_s: f64,
+    pub throughput_mb_s: f64,
     pub out_of_order: u32,
     pub max_distance: u32,
     pub duplicates: u32,
@@ -55,7 +55,7 @@ pub fn append_csv(path: &Path, label: &str, rep: u32, r: &CsvRow) -> io::Result<
         r.retransmissions,
         r.loss_pct.map(|l| format!("{l:.4}")).unwrap_or_default(),
         r.send_mb_s,
-        r.goodput_mb_s,
+        r.throughput_mb_s,
         r.out_of_order,
         r.max_distance,
         r.duplicates,

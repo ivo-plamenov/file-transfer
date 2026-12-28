@@ -11,7 +11,7 @@ fn main() {
     let bind = cfg.common.bind_address();
 
     fs::create_dir_all(&cfg.common.out).unwrap_or_else(|e| {
-        eprintln!("cannot create {}: {e}", cfg.common.out.display());
+        eprintln!("[tcp] cannot create {}: {e}", cfg.common.out.display());
         process::exit(1);
     });
 

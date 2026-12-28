@@ -1,4 +1,7 @@
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+use std::thread;
+use std::io::{self, Read};
 
 pub fn mb_per_sec(bytes: u64, secs: f64) -> f64 {
     if secs > 0.0 {
@@ -19,4 +22,39 @@ pub fn sanitize_filename(name: &str) -> String {
         .filter(|n| !n.is_empty())
         .unwrap_or("unnamed")
         .to_string()
+}
+
+pub fn fill_buf(r: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
+    let mut filled = 0;
+
+    while filled < buf.len() {
+        match r.read(&mut buf[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+
+    Ok(filled)
+}
+
+pub fn pause(d: Duration) {
+    if d.is_zero() {
+        return;
+    }
+    
+    let deadline = Instant::now() + d;
+    
+    if d > Duration::from_micros(600) {
+        thread::sleep(d - Duration::from_micros(400));
+    }
+    
+    while Instant::now() < deadline {
+        std::hint::spin_loop();
+    }
+}
+
+pub fn is_timeout(e: &io::Error) -> bool {
+    matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut)
 }

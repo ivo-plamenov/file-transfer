@@ -88,6 +88,7 @@ impl ClientArgs {
                 self.files.extend(
                     text.lines()
                         .map(str::trim)
+                        // Allow commenting out the lines starting with #
                         .filter(|l| !l.is_empty() && !l.starts_with('#'))
                         .map(PathBuf::from),
                 );
@@ -96,7 +97,7 @@ impl ClientArgs {
             flag if flag.starts_with('-') => return Err(format!("unknown option {flag}")),
             path => self.files.push(PathBuf::from(path)),
         }
-        
+
         Ok(())
     }
 }
