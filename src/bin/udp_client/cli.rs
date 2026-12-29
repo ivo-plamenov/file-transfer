@@ -18,7 +18,7 @@ General:
   -h, --help
 
 Transfer:
-  -m, --udp-mode         gbn | blast-append | blast-placev(default gbn)
+  -m, --udp-mode         gbn | blast-append | blast-place (default gbn)
                                 gbn: Go-Back-N, cumulative ACKs
                                 blast-append: no ACKs, receiver appends chunks in arrival order
                                 blast-place:  no ACKs, receiver writes chunk n at offset (n-1)*chunk
