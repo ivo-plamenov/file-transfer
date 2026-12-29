@@ -39,7 +39,7 @@ pub fn log_transfer(s: &Stats) {
 
 pub fn print_stats(all: &[Stats]) {
     println!(
-        "\n{:<24} {:<5} {:>10} {:>9} {:>12}  STATUS", "FILE", "PROTO", "SIZE", "TIME", "THROUGHPUT"
+        "\n{:<24} {:<5} {:>10} {:>9} {:>12}  STATUS", "FILE", "PROTO", "SIZE", "TIME", "GOODPUT"
     );
     for s in all {
         let secs = s.elapsed.as_secs_f64();
@@ -64,7 +64,7 @@ pub fn csv_row(s: &Stats) -> CsvRow<'_> {
         chunk: s.buffer,
         file_bytes: s.bytes,
         send_mb_s: mb_per_sec(s.bytes, secs),
-        throughput_mb_s: mb_per_sec(s.server_bytes.unwrap_or(s.bytes), secs),
+        goodput_mb_s: mb_per_sec(s.server_bytes.unwrap_or(s.bytes), secs),
         send_secs: secs,
         total_secs: secs,
         verified: s.verified,

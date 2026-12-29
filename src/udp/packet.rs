@@ -121,3 +121,123 @@ impl<'a> Packet<'a> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hashing::FileHashes;
+
+    fn hex(v: &[u8]) -> String {
+        v.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    #[test]
+    fn wire_format_is_unchanged() {
+        let report = Report {
+            ok: true, unique: 10, duplicates: 2, out_of_order: 3,
+            max_distance: 4, corrupt: 1, bytes: 12_345, rcvbuf: 212_992,
+            hashes: FileHashes { sha256: [1u8; DIGEST_LEN], md5: [2u8; 16], sha1: [3u8; 20] },
+        };
+        let cases: Vec<(Packet, &str)> = vec![
+            (Packet::Ack { file_id: 1, seq: 2 }, "040000000100000002688b0d3e"),
+            (Packet::Data { file_id: 7, seq: 3, payload: b"hello" }, "02000000070000000368656c6c6fa4af8526"),
+            (
+                Packet::Start { file_id: 5, size: 1000, chunk_size: 256, mode: UdpMode::BlastPlace, name: "x.bin".into() },
+                "010000000500000000000003e800000100020005782e62696e689f1d57",
+            ),
+            (
+                Packet::End { file_id: 1, total_chunks: 9, hash: [7u8; DIGEST_LEN] },
+                "0300000001000000090707070707070707070707070707070707070707070707070707070707070707edf1405b",
+            ),
+            (
+                Packet::Report { file_id: 9, report },
+                "0500000009010000000a00000002000000030000000400000001000000000000303900034000010101010101010101010101010101010101010101010101010101010101010102020202020202020202020202020202030303030303030303030303030303030303030382d3a7fa",
+            ),
+        ];
+        for (packet, expected) in cases {
+            let bytes = packet.encode();
+            assert_eq!(hex(&bytes), expected, "encoding changed for {packet:?}");
+            assert!(Packet::decode(&bytes).is_ok(), "cannot decode {packet:?}");
+        }
+    }
+
+    #[test]
+    fn data_packet_round_trip() {
+        let bytes = Packet::Data { file_id: 7, seq: 3, payload: b"hello" }.encode();
+        assert_eq!(bytes.len(), DATA_OVERHEAD + 5);
+        match Packet::decode(&bytes) {
+            Ok(Packet::Data { file_id: 7, seq: 3, payload }) => assert_eq!(payload, b"hello"),
+            other => panic!("unexpected: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn start_packet_round_trip() {
+        let bytes = Packet::Start {
+            file_id: 5,
+            size: 1000,
+            chunk_size: 256,
+            mode: UdpMode::BlastPlace,
+            name: "x.bin".into(),
+        }
+            .encode();
+        match Packet::decode(&bytes) {
+            Ok(Packet::Start { file_id: 5, size: 1000, chunk_size: 256, mode, name }) => {
+                assert_eq!(mode, UdpMode::BlastPlace);
+                assert_eq!(name, "x.bin");
+            }
+            other => panic!("unexpected: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn end_and_report_round_trip() {
+        let digest = [7u8; DIGEST_LEN];
+        let bytes = Packet::End { file_id: 1, total_chunks: 9, hash: digest }.encode();
+        match Packet::decode(&bytes) {
+            Ok(Packet::End { file_id: 1, total_chunks: 9, hash }) => assert_eq!(hash, digest),
+            other => panic!("unexpected: {other:?}"),
+        }
+
+        let r = Report {
+            ok: true, unique: 10, duplicates: 2, out_of_order: 3,
+            max_distance: 4, corrupt: 1, bytes: 12_345, rcvbuf: 212_992,
+            hashes: FileHashes { sha256: [1u8; DIGEST_LEN], md5: [2u8; 16], sha1: [3u8; 20] },
+        };
+        let bytes = Packet::Report { file_id: 9, report: r }.encode();
+        match Packet::decode(&bytes) {
+            Ok(Packet::Report { file_id: 9, report }) => assert_eq!(report, r),
+            other => panic!("unexpected: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn corrupted_datagram_is_detected() {
+        let mut bytes = Packet::Data { file_id: 1, seq: 2, payload: b"payload" }.encode();
+        bytes[10] ^= 0x01; // flip a single bit in the payload
+        assert!(matches!(Packet::decode(&bytes), Err(DecodeError::BadChecksum)));
+    }
+
+    #[test]
+    fn garbage_and_truncation_are_rejected() {
+        assert!(Packet::decode(&[]).is_err());
+        assert!(Packet::decode(&[99, 1, 2, 3, 4]).is_err());
+        let bytes = Packet::Ack { file_id: 1, seq: 1 }.encode();
+        assert!(Packet::decode(&bytes[..bytes.len() - 1]).is_err());
+    }
+
+    #[test]
+    fn unknown_tag_is_rejected_even_with_a_valid_crc() {
+        let mut w = Writer::with_capacity(8);
+        w.u8(99).u32(1);
+        assert_eq!(Packet::decode(&w.finish()).unwrap_err(), DecodeError::Malformed);
+    }
+
+    #[test]
+    fn name_longer_than_the_datagram_is_rejected() {
+        // Claims a 500-byte name but carries none.
+        let mut w = Writer::with_capacity(32);
+        w.u8(Tag::Start as u8).u32(1).u64(0).u32(1).u8(0).u16(500);
+        assert_eq!(Packet::decode(&w.finish()).unwrap_err(), DecodeError::Malformed);
+    }
+}

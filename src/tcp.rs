@@ -3,6 +3,7 @@ use crate::hashing::{Sha256Digest, DIGEST_LEN};
 
 pub const PACKET_MARKER: &[u8; 4] = b"FT01";
 
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TcpHeader {
     pub name: String,
     pub size: u64,
@@ -54,4 +55,45 @@ pub fn read_tcp_header<R: Read>(reader: &mut R) -> io::Result<TcpHeader> {
     reader.read_exact(&mut sha256)?;
 
     Ok(TcpHeader { name, size: u64::from_be_bytes(size), sha256 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Dribble<'a>(&'a [u8]);
+    impl Read for Dribble<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.0.is_empty() || buf.is_empty() {
+                return Ok(0);
+            }
+            buf[0] = self.0[0];
+            self.0 = &self.0[1..];
+            Ok(1)
+        }
+    }
+
+    #[test]
+    fn tcp_header_survives_one_byte_reads() {
+        let header = TcpHeader { name: "a.bin".into(), size: 42, sha256: [9u8; DIGEST_LEN] };
+        let mut wire = Vec::new();
+
+        write_tcp_header(&mut wire, &header).unwrap();
+
+        let back = read_tcp_header(&mut Dribble(&wire)).unwrap();
+        assert_eq!(back, header);
+    }
+
+    #[test]
+    fn tcp_header_rejects_bad_magic_and_truncation() {
+        let header = TcpHeader { name: "x".into(), size: 1, sha256: [0u8; DIGEST_LEN] };
+        let mut wire = Vec::new();
+
+        write_tcp_header(&mut wire, &header).unwrap();
+
+        let mut bad = wire.clone();
+        bad[0] = b'X';
+        assert!(read_tcp_header(&mut bad.as_slice()).is_err());
+        assert!(read_tcp_header(&mut &wire[..wire.len() - 1]).is_err());
+    }
 }

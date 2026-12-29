@@ -43,3 +43,16 @@ impl UdpMode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn udp_mode_round_trip() {
+        for mode in [UdpMode::GoBackN, UdpMode::BlastAppend, UdpMode::BlastPlace] {
+            assert_eq!(UdpMode::from_u8(mode.to_u8()), Some(mode));
+            assert_eq!(UdpMode::parse(mode.name()), Some(mode));
+        }
+    }
+}

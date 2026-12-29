@@ -59,7 +59,7 @@ impl Stats {
         mb_per_sec(self.bytes, self.send_secs)
     }
 
-    pub fn throughput(&self) -> f64 {
+    pub fn goodput(&self) -> f64 {
         let delivered = self.report.as_ref().map_or(self.bytes, |r| r.bytes);
         mb_per_sec(delivered, self.send_secs)
     }

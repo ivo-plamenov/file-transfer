@@ -94,3 +94,15 @@ fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
 
     Some(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unhex_accepts_only_exact_hex() {
+        assert_eq!(unhex::<2>("0aFf"), Some([0x0a, 0xff]));
+        assert_eq!(unhex::<2>("0a"), None);
+        assert_eq!(unhex::<2>("zzzz"), None);
+    }
+}

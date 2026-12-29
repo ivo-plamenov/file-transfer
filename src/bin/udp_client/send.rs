@@ -95,3 +95,16 @@ pub fn send_file(cfg: &Config, path: &Path, name: &str, chunk: usize, delay: Dur
     stats.report = Some(report);
     Ok(stats)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn end_wait_grows_with_file_size_and_never_shrinks_the_timeout() {
+        let t = Duration::from_millis(20);
+        assert_eq!(end_wait(t, 0), END_BASE_WAIT);
+        assert_eq!(end_wait(t, 100_000_000), Duration::from_secs(4)); // 2 s + 100 MB / 50 MB/s
+        assert_eq!(end_wait(Duration::from_secs(60), 0), Duration::from_secs(60));
+    }
+}

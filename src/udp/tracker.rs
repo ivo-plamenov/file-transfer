@@ -49,3 +49,32 @@ impl ArrivalTracker {
         Arrival::New
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tracker_measures_reordering() {
+        let mut t = ArrivalTracker::new(5);
+        for seq in [1, 2, 4, 3, 5] {
+            t.record(seq);
+        }
+        assert_eq!((t.unique, t.out_of_order, t.max_distance), (5, 1, 1));
+
+        let mut t = ArrivalTracker::new(5);
+        for seq in [1, 5, 2, 2] {
+            t.record(seq);
+        }
+        assert_eq!((t.unique, t.duplicates, t.out_of_order, t.max_distance), (3, 1, 1, 3));
+    }
+
+    #[test]
+    fn tracker_rejects_out_of_range() {
+        let mut t = ArrivalTracker::new(3);
+        assert_eq!(t.record(0), Arrival::Invalid);
+        assert_eq!(t.record(4), Arrival::Invalid);
+        assert_eq!(t.record(3), Arrival::New);
+        assert_eq!(t.record(3), Arrival::Duplicate);
+    }
+}

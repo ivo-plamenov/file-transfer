@@ -101,3 +101,27 @@ impl ClientArgs {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn client(words: &[&str]) -> Result<ClientArgs, String> {
+        let mut args = words.iter().map(|w| w.to_string());
+        let mut out = ClientArgs::default();
+        while let Some(a) = args.next() {
+            out.accept(&a, &mut args)?;
+        }
+        Ok(out)
+    }
+
+    #[test]
+    fn client_options_and_files() {
+        let c = client(&["-s", "h:1", "a.txt", "-b", "512", "-n", "3", "b.pdf"]).unwrap();
+        assert_eq!((c.server.as_str(), c.buffer, c.repeat), ("h:1", Some(512), 3));
+        assert_eq!(c.files, [PathBuf::from("a.txt"), PathBuf::from("b.pdf")]);
+        assert!(client(&["-n", "0"]).is_err());
+        assert!(client(&["--nope"]).is_err());
+        assert!(client(&["-b"]).is_err());
+    }
+}

@@ -30,7 +30,7 @@ pub fn log_transfer(s: &Stats) {
     
     println!(
         "[udp/{}] {}: chunk {} B, delay {}, {} data datagrams ({} retransmitted), loss {loss}, \
-         send {:.2} MB/s, throughput {:.2} MB/s; receiver: dup {}, out-of-order {} (max distance {}), \
+         send {:.2} MB/s, goodput {:.2} MB/s; receiver: dup {}, out-of-order {} (max distance {}), \
          corrupt {} (injected {}), SO_RCVBUF {}; verdict {verdict}{frag}",
         s.mode,
         s.file,
@@ -39,7 +39,7 @@ pub fn log_transfer(s: &Stats) {
         s.data_packets,
         s.retransmissions,
         s.send_rate(),
-        s.throughput(),
+        s.goodput(),
         r.duplicates,
         r.out_of_order,
         r.max_distance,
@@ -52,7 +52,7 @@ pub fn log_transfer(s: &Stats) {
 pub fn print_stats(all: &[Stats]) {
     println!(
         "\n{:<16} {:<12} {:>6} {:>6} {:>9} {:>7} {:>7} {:>10} {:>12} {:>6} {:>7} {:>5} {:>7}  STATUS",
-        "FILE", "MODE", "CHUNK", "DELAY", "DATAGRAMS", "LOSS%", "RETX", "SEND MB/s", "THROUGHPUT MB/s",
+        "FILE", "MODE", "CHUNK", "DELAY", "DATAGRAMS", "LOSS%", "RETX", "SEND MB/s", "GOODPUT MB/s",
         "OOO", "MAXDIST", "DUP", "CORRUPT"
     );
     for s in all {
@@ -67,7 +67,7 @@ pub fn print_stats(all: &[Stats]) {
             s.loss_pct().map(|l| format!("{l:.2}")).unwrap_or_else(|| "-".to_string()),
             s.retransmissions,
             s.send_rate(),
-            s.throughput(),
+            s.goodput(),
             r.out_of_order,
             r.max_distance,
             r.duplicates,
@@ -77,7 +77,7 @@ pub fn print_stats(all: &[Stats]) {
     }
     println!(
         "\nLOSS% = data datagrams sent that never arrived intact / data datagrams sent.\n\
-         SEND = file bytes offered per second of the data phase; THROUGHPUT = bytes that reached \
+         SEND = file bytes offered per second of the data phase; GOODPUT = bytes that reached \
          the receiver's file per second of the data phase (1 MB = 10^6 bytes)."
     );
 }
@@ -96,7 +96,7 @@ pub fn csv_row(s: &Stats) -> CsvRow<'_> {
         retransmissions: s.retransmissions,
         loss_pct: s.loss_pct(),
         send_mb_s: s.send_rate(),
-        throughput_mb_s: s.throughput(),
+        goodput_mb_s: s.goodput(),
         out_of_order: r.out_of_order,
         max_distance: r.max_distance,
         duplicates: r.duplicates,
