@@ -201,7 +201,7 @@ def plot3(results, out):
         ax.grid(True, which="both", alpha=0.3)
         ax.legend(fontsize=8)
     a2.set_ylim(bottom=0)
-    footer(fig, f"error management on (Go-Back-N); mean $\\pm$ 1 std dev over n = {n} runs" + drop_note(dropped))
+    footer(fig, f"error management on (Go-Back-N); mean $\\pm$ 1 std dev over n $\\geq$ {n} runs" + drop_note(dropped))
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(out / "plot3_goodput_retransmissions_vs_loss.png", dpi=200)
     plt.close(fig)

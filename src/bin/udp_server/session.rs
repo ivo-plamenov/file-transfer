@@ -1,15 +1,15 @@
 use std::fs::{self, File};
 use std::io::{self, Seek, SeekFrom, Write};
-use std::path::PathBuf;
 use std::time::Instant;
 
 use file_transfer::hashing::Sha256Digest;
 use file_transfer::udp::mode::UdpMode;
 use file_transfer::udp::tracker::{ArrivalTracker, Arrival};
+use file_transfer::util::PartFile;
 
 pub struct Session {
     pub(crate) file: File,
-    pub(crate) path: PathBuf,
+    pub(crate) part: PartFile, // deleted when the session is dropped before completion
     pub(crate) name: String,
     pub(crate) size: u64,
     pub(crate) chunk_size: u32,
@@ -21,7 +21,7 @@ pub struct Session {
     pub(crate) started: Instant,
     pub(crate) last_data: Instant,
     pub(crate) last_seen: Instant,
-    pub(crate) corrupt_at_start: u32,
+    pub(crate) corrupt: u32, // damaged datagrams from this peer during the transfer
     pub(crate) rcvbuf_errors_at_start: Option<u64>,
     pub(crate) end: Option<(Sha256Digest, u32)>, // End packet received: (sha256, total chunks)
     pub(crate) order: Vec<u32>,                  // sequence numbers in arrival order (--trace-order)

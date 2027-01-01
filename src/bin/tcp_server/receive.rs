@@ -1,4 +1,4 @@
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use file_transfer::tcp::read_tcp_header;
 use file_transfer::hashing::{comparison_lines, hash_file_all, FileHashes};
-use file_transfer::util::{mb_per_sec, output_path};
+use file_transfer::util::{mb_per_sec, PartFile};
 
 pub struct ActiveGuard;
 
@@ -29,12 +29,14 @@ impl Drop for ActiveGuard {
 pub fn handle_tcp(mut stream: TcpStream, peer: &str, out_dir: &Path, buf_size: usize) -> io::Result<()> {
     // Protect against a client holding the thread.
     stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(30)))?;
+    stream.set_nodelay(true)?; // two short reply lines: do not hold back the second one
 
     // 1. Header: name, size, expected SHA-256.
     let header = read_tcp_header(&mut stream)?;
-    let path = output_path(out_dir, &header.name);
-
-    let mut file = File::create(&path)?;
+    // Deleted automatically if anything below fails.
+    let part = PartFile::new(out_dir, &header.name);
+    let mut file = File::create(part.path())?;
 
     // 2. Body: loop until exactly header.size bytes have arrived.
     let start = Instant::now();
@@ -46,8 +48,6 @@ pub fn handle_tcp(mut stream: TcpStream, peer: &str, out_dir: &Path, buf_size: u
         let n = stream.read(&mut buf[..want])?;
 
         if n == 0 {
-            drop(file);
-            let _ = fs::remove_file(&path); // don't leave a truncated file behind
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
                 format!("client closed after {received} of {} bytes", header.size),
@@ -61,9 +61,14 @@ pub fn handle_tcp(mut stream: TcpStream, peer: &str, out_dir: &Path, buf_size: u
     let recv_secs = start.elapsed().as_secs_f64();
     drop(file); // close before re-reading it
 
+    // Tell the client the data has arrived, so that hashing is not part of its send time.
+    stream.write_all(format!("RECEIVED {received}\n").as_bytes())?;
+
     // 3. Verify the SHA 256
-    let actual = hash_file_all(&path, buf_size)?;
+    let actual = hash_file_all(part.path(), buf_size)?;
     let ok = actual.sha256 == header.sha256;
+    let path = part.dest().to_path_buf();
+    part.commit()?;
 
     // 4. Send back the OK or MISMATCH verdict to the client
     let reply = format!("{} {received} {} {} {}\n",

@@ -6,12 +6,12 @@ pub const USAGE: &str = "\
 Usage: tcp_client [OPTIONS] <FILE>...
 
 Options:
-  -s, --server <address:port>
-  -l, --list <list file>
-  -b, --buffer-size <bytes>
-      --csv <file>
-      --label <text>
-  -n, --repeat <N>
+  -s, --server <address:port>  (default 127.0.0.1:5555)
+  -l, --list <file>            read more file paths, one per line
+  -b, --buffer-size <bytes>    send buffer (default 65536)
+      --csv <file>             append one row per transfer
+      --label <text>           copied into the CSV row
+  -n, --repeat <N>             runs per file (default 1)
   -h, --help";
 
 pub struct Config {

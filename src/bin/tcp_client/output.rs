@@ -24,12 +24,13 @@ fn verdict(ok: bool) -> &'static str {
 }
 
 pub fn log_transfer(s: &Stats) {
-    let secs = s.elapsed.as_secs_f64();
+    let secs = s.send_time.as_secs_f64();
+    let total = s.elapsed.as_secs_f64();
     let server = match s.server_bytes {
         Some(b) => format!(", server received {b} bytes"),
         None => String::new(),
     };
-    println!("[tcp] {}: sent {} bytes in {secs:.3}s ({:.2} MB/s){server}, verdict {}",
+    println!("[tcp] {}: sent {} bytes in {secs:.3}s ({:.2} MB/s, {total:.3}s with verification){server}, verdict {}",
         s.file,
         s.bytes,
         mb_per_sec(s.bytes, secs),
@@ -42,7 +43,7 @@ pub fn print_stats(all: &[Stats]) {
         "\n{:<24} {:<5} {:>10} {:>9} {:>12}  STATUS", "FILE", "PROTO", "SIZE", "TIME", "GOODPUT"
     );
     for s in all {
-        let secs = s.elapsed.as_secs_f64();
+        let secs = s.send_time.as_secs_f64();
         println!(
             "{:<24} {:<5} {:>10} {:>8.3}s {:>7.2} MB/s  {}",
             s.file.chars().take(24).collect::<String>(),
@@ -56,7 +57,7 @@ pub fn print_stats(all: &[Stats]) {
 }
 
 pub fn csv_row(s: &Stats) -> CsvRow<'_> {
-    let secs = s.elapsed.as_secs_f64();
+    let secs = s.send_time.as_secs_f64();
     CsvRow {
         file: &s.file,
         protocol: "tcp",
@@ -66,7 +67,7 @@ pub fn csv_row(s: &Stats) -> CsvRow<'_> {
         send_mb_s: mb_per_sec(s.bytes, secs),
         goodput_mb_s: mb_per_sec(s.server_bytes.unwrap_or(s.bytes), secs),
         send_secs: secs,
-        total_secs: secs,
+        total_secs: s.elapsed.as_secs_f64(),
         verified: s.verified,
         ..CsvRow::default()
     }

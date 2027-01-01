@@ -60,6 +60,8 @@ LOSS_PDF_LEVELS=${LOSS_PDF_LEVELS:-"0 1 5"}
 LOSS_RANDOM_LEVELS=${LOSS_RANDOM_LEVELS:-""}
 CORRUPT_FILES=${CORRUPT_FILES:-"$PDF_FILE"}
 CORRUPT_PCT=${CORRUPT_PCT:-2}
+# The 100 KB file is only 98 datagrams, so one run says little about a loss rate.
+LOSS_TEXT_REPEAT=${LOSS_TEXT_REPEAT:-20}
 REORDER_FILE=${REORDER_FILE:-$PDF_FILE}
 
 SERVER_PID=""
@@ -119,11 +121,11 @@ prepare() { # build and make sure the three test files exist
 }
 
 exp_tcp() {
-    start_server tcp
     echo; echo "######## TCP buffer-size sweep ########"
     for f in $TCP_FILES; do
         echo "== $f =="
         for b in 64 256 512 1024 1400 4096 8192 32768 65000; do
+            start_server tcp -b "$b" # the same buffer size on both ends
             tcp_client -b "$b" --csv "$RESULTS/tcp.csv" --label "tcp" "$f"
         done
     done
@@ -153,7 +155,7 @@ exp_chunk() {
 
 exp_delay() {
     raise_rmem
-    for rb in 212992 8388608; do
+    for rb in 4096 8388608; do
         echo; echo "######## delay sweep, requested SO_RCVBUF $rb ########"
         start_server udp --rcvbuf "$rb"
         for f in $DELAY_FILES; do
@@ -166,14 +168,14 @@ exp_delay() {
     done
 }
 
-loss_phase() { # loss_phase <file> "<levels>"
-    local f=$1 levels=$2 loss
+loss_phase() { # loss_phase <file> "<levels>" [runs]
+    local f=$1 levels=$2 runs=${3:-$REPEAT} loss
     [ -n "$levels" ] || return 0
     for loss in $levels; do
         netem_clear
         if [ "$loss" -gt 0 ]; then sudo tc qdisc add dev lo root netem loss "${loss}%"; fi
         echo "--- $f: loss ${loss}% ---"
-        udp_client -m gbn -w 8 -b 1024 -t 50 -r 20 \
+        udp_client -n "$runs" -m gbn -w 8 -b 1024 -t 50 -r 20 \
             --csv "$RESULTS/loss.csv" --label "loss=${loss}%" "$f"
     done
     netem_clear
@@ -182,7 +184,7 @@ loss_phase() { # loss_phase <file> "<levels>"
 exp_loss() {
     start_server udp
     echo; echo "######## Go-Back-N under packet loss (netem loss applies to data AND ACKs) ########"
-    loss_phase "$TEXT_FILE"   "$LOSS_TEXT_LEVELS"
+    loss_phase "$TEXT_FILE"   "$LOSS_TEXT_LEVELS" "$LOSS_TEXT_REPEAT"
     loss_phase "$PDF_FILE"    "$LOSS_PDF_LEVELS"
     loss_phase "$RANDOM_FILE" "$LOSS_RANDOM_LEVELS"
     save_server_log loss

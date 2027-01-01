@@ -7,13 +7,12 @@ pub const USAGE: &str = "\
 Usage: udp_server [OPTIONS]
 
 Options:
-  -p, --port <port>
-  -a, --addr <address>
-  -o, --out <dir>
-      --rcvbuf <bytes>
-      --trace-order
-      --session-timeout <SEC>
-
+  -p, --port <port>            port (default 5555)
+  -a, --addr <address>         address to bind (default 0.0.0.0)
+  -o, --out <dir>              output directory (default received)
+      --rcvbuf <bytes>         request this SO_RCVBUF (default: system)
+      --trace-order            log the arrival order of sequence numbers
+      --session-timeout <sec>  drop a silent transfer (default 15)
   -h, --help";
 
 pub struct Config {

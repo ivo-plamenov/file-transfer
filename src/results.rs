@@ -33,6 +33,11 @@ pub struct CsvRow<'a> {
     pub verified: bool,
 }
 
+/// Keep free text from adding columns or rows.
+fn csv_field(text: &str) -> String {
+    text.replace([',', '\n', '\r'], ";").replace('"', "'")
+}
+
 pub fn append_csv(path: &Path, label: &str, rep: u32, r: &CsvRow) -> io::Result<()> {
     let is_new = !path.exists();
     let mut f = OpenOptions::new().create(true).append(true).open(path)?;
@@ -42,9 +47,9 @@ pub fn append_csv(path: &Path, label: &str, rep: u32, r: &CsvRow) -> io::Result<
     writeln!(
         f,
         "{},{},{},{},{},{},{},{},{},{},{},{},{:.4},{:.4},{},{},{},{},{},{},{:.6},{:.6},{}",
-        label.replace(',', ";"),
+        csv_field(label),
         rep,
-        r.file,
+        csv_field(r.file),
         r.protocol,
         r.mode,
         r.chunk,
@@ -90,7 +95,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!("nft-csv-{}.csv", std::process::id()));
         let _ = std::fs::remove_file(&path);
         append_csv(&path, "a,b", 1, &CsvRow::default()).unwrap();
-        append_csv(&path, "x", 2, &CsvRow::default()).unwrap();
+        append_csv(&path, "x", 2, &CsvRow { file: "x,y.txt", ..CsvRow::default() }).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
         let columns: Vec<usize> = text.lines().map(|l| l.split(',').count()).collect();

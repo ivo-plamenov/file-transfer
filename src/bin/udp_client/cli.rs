@@ -9,27 +9,23 @@ pub const USAGE: &str = "\
 Usage: udp_client [OPTIONS] <FILE>...
 
 General:
-  -s, --server <adress:port>
-  -l, --list <listfile>
-  -b, --buffer-size <bytes>
-      --csv <FILE>
-      --label <text>
-  -n, --repeat <N>
+  -s, --server <address:port>  (default 127.0.0.1:5555)
+  -l, --list <file>            read more file paths, one per line
+  -b, --buffer-size <bytes>    chunk size (default 1024; -c, --chunk-size also works)
+      --csv <file>             append one row per transfer
+      --label <text>           copied into the CSV row
+  -n, --repeat <N>             runs per configuration (default 1)
   -h, --help
 
 Transfer:
-  -m, --udp-mode         gbn | blast-append | blast-place (default gbn)
-                                gbn: Go-Back-N, cumulative ACKs
-                                blast-append: no ACKs, receiver appends chunks in arrival order
-                                blast-place:  no ACKs, receiver writes chunk n at offset (n-1)*chunk
-  -w, --window <N>              Go-Back-N window in chunks     (default 8; 1 = stop-and-wait)
-  -d, --delay <DUR>             0, 10us, 100us, 1ms, 5ms ... (default 0)
-  -t, --timeout-ms
-  -r, --retries <N>
-      --corrupt-pct <%>         flip one random bit in P % of the Data datagrams after the CRC was
-                                computed (fault injection to exercise the receiver's CRC check)
-      --sweep-chunks
-      --sweep-delays";
+  -m, --udp-mode <mode>        gbn | blast-append | blast-place (default gbn)
+  -w, --window <N>             Go-Back-N window in chunks (default 8; 1 = stop-and-wait)
+  -d, --delay <DUR>            pause after each datagram: 0, 10us, 1ms ... (default 0)
+  -t, --timeout-ms <ms>        retransmission timeout (default 500)
+  -r, --retries <N>            retries before giving up (default 10)
+      --corrupt-pct <P>        flip one bit in P % of Data datagrams (default 0)
+      --sweep-chunks <list>    comma-separated chunk sizes
+      --sweep-delays <list>    comma-separated delays";
 
 pub struct Config {
     pub common: ClientArgs,
@@ -65,7 +61,7 @@ pub fn parse_duration(s: &str) -> Result<Duration, String> {
         _ => return Err(format!("unknown duration unit '{unit}' in '{s}'")),
     };
 
-    Ok(Duration::from_secs_f64(secs))
+    Duration::try_from_secs_f64(secs).map_err(|_| format!("duration '{s}' is out of range"))
 }
 
 pub fn parse_list<T>(s: &str, f: impl Fn(&str) -> Result<T, String>) -> Result<Vec<T>, String> {
@@ -101,7 +97,13 @@ pub fn parse_args() -> Result<Config, String> {
             }
             "-w" | "--window" => cfg.window = parse_value(&mut args, &arg)?,
             "-d" | "--delay" => cfg.delay = parse_duration(&next_value(&mut args, &arg)?)?,
-            "-t" | "--timeout-ms" => cfg.timeout = Duration::from_millis(parse_value(&mut args, &arg)?),
+            "-t" | "--timeout-ms" => {
+                let ms: u64 = parse_value(&mut args, &arg)?;
+                if ms == 0 {
+                    return Err("--timeout-ms must be at least 1".to_string());
+                }
+                cfg.timeout = Duration::from_millis(ms);
+            }
             "-r" | "--retries" => cfg.retries = parse_value(&mut args, &arg)?,
             "--corrupt-pct" => {
                 cfg.corrupt_pct = parse_value(&mut args, &arg)?;
@@ -138,4 +140,16 @@ pub fn parse_args() -> Result<Config, String> {
     }
     
     Ok(cfg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn huge_and_unitless_durations_are_errors_not_panics() {
+        assert!(parse_duration("99999999999999999999999s").is_err());
+        assert!(parse_duration("5").is_err());
+        assert_eq!(parse_duration("2ms"), Ok(Duration::from_millis(2)));
+    }
 }

@@ -13,6 +13,7 @@ enum Tag {
     End = 3,
     Ack = 4,
     Report = 5,
+    Refused = 6,
 }
 
 impl Tag {
@@ -23,6 +24,7 @@ impl Tag {
             3 => Some(Tag::End),
             4 => Some(Tag::Ack),
             5 => Some(Tag::Report),
+            6 => Some(Tag::Refused),
             _ => None,
         }
     }
@@ -35,6 +37,7 @@ pub enum Packet<'a> {
     End { file_id: u32, total_chunks: u32, hash: Sha256Digest },
     Ack { file_id: u32, seq: u32 },
     Report { file_id: u32, report: Report },
+    Refused { file_id: u32, reason: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +77,9 @@ impl<'a> Packet<'a> {
             Packet::Report { file_id, report } => {
                 w.u8(Tag::Report as u8).u32(*file_id);
                 report.write(&mut w);
+            }
+            Packet::Refused { file_id, reason } => {
+                w.u8(Tag::Refused as u8).u32(*file_id).bytes(reason.as_bytes());
             }
         }
 
@@ -118,6 +124,10 @@ impl<'a> Packet<'a> {
             }),
             Tag::Ack => Some(Packet::Ack { file_id, seq: r.u32()? }),
             Tag::Report => Some(Packet::Report { file_id, report: Report::read(&mut r)? }),
+            Tag::Refused => Some(Packet::Refused {
+                file_id,
+                reason: String::from_utf8_lossy(r.rest()).into_owned(),
+            }),
         }
     }
 }
@@ -209,6 +219,13 @@ mod tests {
             Ok(Packet::Report { file_id: 9, report }) => assert_eq!(report, r),
             other => panic!("unexpected: {other:?}"),
         }
+    }
+
+    #[test]
+    fn refused_round_trip() {
+        let bytes = Packet::Refused { file_id: 3, reason: "disk full".into() }.encode();
+        assert!(matches!(Packet::decode(&bytes),
+            Ok(Packet::Refused { file_id: 3, reason }) if reason == "disk full"));
     }
 
     #[test]

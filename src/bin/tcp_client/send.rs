@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::time::{Duration, Instant};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 
 use file_transfer::tcp::{write_tcp_header, TcpHeader};
 use file_transfer::hashing::{hash_file_all, FileHashes, DIGEST_LEN, MD5_LEN, SHA1_LEN};
@@ -12,10 +12,24 @@ pub struct Stats {
     pub buffer: usize,
     pub bytes: u64,
     pub server_bytes: Option<u64>,
-    pub elapsed: Duration,
+    pub send_time: Duration, // until the server has all the bytes
+    pub elapsed: Duration,   // connect until verdict, including the server's hashing
     pub verified: bool,
     pub original: FileHashes,
     pub received: Option<FileHashes>,
+}
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+fn connect(server: &str) -> io::Result<TcpStream> {
+    let mut last = io::Error::new(io::ErrorKind::InvalidInput, "no usable server address");
+    for addr in server.to_socket_addrs()? {
+        match TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT) {
+            Ok(stream) => return Ok(stream),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
 }
 
 pub fn send_file(server: &str, path: &Path, name: &str, buffer: usize) -> io::Result<Stats> {
@@ -25,14 +39,17 @@ pub fn send_file(server: &str, path: &Path, name: &str, buffer: usize) -> io::Re
     let mut file = File::open(path)?;
 
     let start = Instant::now();
-    let mut stream = TcpStream::connect(server)?;
+    let mut stream = connect(server)?;
     stream.set_read_timeout(Some(Duration::from_secs(120)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(30)))?;
+    stream.set_nodelay(true)?;
 
     // 1. header: name, size, sha256.
     let header = TcpHeader { name: name.to_string(), size, sha256: hashes.sha256 };
     write_tcp_header(&mut stream, &header)?;
 
     // 2. Stream the bytes
+    let data_start = Instant::now();
     let mut buf = vec![0u8; buffer];
     let mut sent: u64 = 0;
 
@@ -49,9 +66,15 @@ pub fn send_file(server: &str, path: &Path, name: &str, buffer: usize) -> io::Re
     }
     stream.flush()?;
 
-    // 3. Get the verdict
+    // 3. "RECEIVED <n>" stops the send clock; the verdict follows once the server has hashed.
+    let mut reader = BufReader::new((&stream).take(512));
     let mut line = String::new();
-    BufReader::new((&stream).take(512)).read_line(&mut line)?;
+    reader.read_line(&mut line)?;
+    let send_time = data_start.elapsed();
+    if line.starts_with("RECEIVED ") {
+        line.clear();
+        reader.read_line(&mut line)?;
+    }
     let elapsed = start.elapsed();
 
     let mut parts = line.split_whitespace();
@@ -75,6 +98,7 @@ pub fn send_file(server: &str, path: &Path, name: &str, buffer: usize) -> io::Re
         buffer,
         bytes: sent,
         server_bytes,
+        send_time,
         elapsed,
         verified: verdict == "OK",
         original: hashes,

@@ -2,14 +2,14 @@ use std::{env, process};
 use file_transfer::cli::{parse_value, ServerArgs};
 
 pub const USAGE: &str = "\
-Usage: tcp_sever [OPTIONS]
+Usage: tcp_server [OPTIONS]
 
-options:
-    -a, --addr <address>
-    -p, --port <port>
-    -o, --out <dir>
-    -b, --buffer-size <bytes>
-    -h, --help
+Options:
+  -a, --addr <address>       address to bind (default 0.0.0.0)
+  -p, --port <port>          port (default 5555)
+  -o, --out <dir>            output directory (default received)
+  -b, --buffer-size <bytes>  receive buffer (default 65536)
+  -h, --help
 ";
 
 pub struct Config {

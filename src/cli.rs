@@ -41,7 +41,12 @@ impl ServerArgs {
     }
 
     pub fn bind_address(&self) -> String {
-        format!("{}:{}", self.host, self.port)
+        // An IPv6 address needs brackets before a port can be appended.
+        if self.host.contains(':') && !self.host.starts_with('[') {
+            format!("[{}]:{}", self.host, self.port)
+        } else {
+            format!("{}:{}", self.host, self.port)
+        }
     }
 }
 
@@ -113,6 +118,14 @@ mod tests {
             out.accept(&a, &mut args)?;
         }
         Ok(out)
+    }
+
+    #[test]
+    fn bind_address_brackets_ipv6() {
+        let with = |host: &str| ServerArgs { host: host.into(), ..ServerArgs::default() }.bind_address();
+        assert_eq!(with("::1"), "[::1]:5555");
+        assert_eq!(with("[::1]"), "[::1]:5555");
+        assert_eq!(with("0.0.0.0"), "0.0.0.0:5555");
     }
 
     #[test]

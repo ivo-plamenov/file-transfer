@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::io::{self};
-use std::net::UdpSocket;
+use std::net::{ToSocketAddrs, UdpSocket};
 use std::process;
 
 use file_transfer::hashing::hash_file_all;
@@ -39,8 +39,15 @@ pub fn send_file(cfg: &Config, path: &Path, name: &str, chunk: usize, delay: Dur
     let hashes = hash_file_all(path, HASH_BUF_LEN)?;
     let mut file = File::open(path)?;
 
-    let sock = UdpSocket::bind("0.0.0.0:0")?;
-    sock.connect(&cfg.common.server)?;
+    // The local socket must be of the same address family as the server.
+    let server = cfg
+        .common
+        .server
+        .to_socket_addrs()?
+        .next()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no usable server address"))?;
+    let sock = UdpSocket::bind(if server.is_ipv6() { "[::]:0" } else { "0.0.0.0:0" })?;
+    sock.connect(server)?;
 
     let file_id = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -63,9 +70,11 @@ pub fn send_file(cfg: &Config, path: &Path, name: &str, chunk: usize, delay: Dur
         .encode();
 
     send_reliable(&sock, &start_pkt, cfg.timeout, cfg.retries, &mut stats, |p| match p {
-        Packet::Ack { file_id: f, seq: 0 } if *f == file_id => Some(()),
+        Packet::Ack { file_id: f, seq: 0 } if *f == file_id => Some(Ok(())),
+        Packet::Refused { file_id: f, reason } if *f == file_id => Some(Err(reason.clone())),
         _ => None,
-    })?;
+    })?
+    .map_err(|reason| io::Error::other(format!("server refused the transfer: {reason}")))?;
 
     // 2. Data phase.
     let mut corruptor = Corruptor::new(cfg.corrupt_pct);
